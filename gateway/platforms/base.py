@@ -1,7 +1,33 @@
 """网关基础架构（重现版 9a：平台适配器 ABC）。"""
 
 from abc import ABC, abstractmethod
+from dataclasses import dataclass
 from typing import Any, Dict, List, Optional
+
+
+@dataclass
+class MessageEvent:
+    """一条消息事件。"""
+    message_id: str
+    chat_id: str
+    text: str
+    message_type: str  # "text" / "image" / "audio"
+    raw: str = ""
+
+
+@dataclass
+class SendResult:
+    """发送结果。"""
+    success: bool
+    message_id: str = ""
+    error: str = ""
+
+
+class MessageType:
+    """消息类型常量。"""
+    TEXT = "text"
+    IMAGE = "image"
+    AUDIO = "audio"
 
 
 class BaseAdapter(ABC):

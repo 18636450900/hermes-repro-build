@@ -75,7 +75,7 @@ class GatewayRunner:
         while self._running:
             await asyncio.sleep(1)
 
-    def handle_platform_message(
+    async def handle_platform_message(
         self, adapter: BaseAdapter, message: Dict[str, Any]
     ) -> Optional[str]:
         """处理来自某个平台的单条消息。
@@ -86,7 +86,7 @@ class GatewayRunner:
         if not self._running:
             return None
 
-        platform_name = adapter.get_platform_name()
+        platform_name = await adapter.get_platform_name()
         logger.info(f"Handling message from {platform_name}")
 
         # TODO: 这里会调用 AIAgent 处理消息

@@ -48,12 +48,14 @@ async def test_start_stops(runner):
 @pytest.mark.asyncio
 async def test_run_during_runtime(runner):
     """run() 持续运行直到 stop()。"""
+    await runner.start()  # 先启动
     loop = asyncio.get_event_loop()
     task = loop.create_task(runner.run())
     await asyncio.sleep(0.1)
-    assert runner._running is True
+    assert runner._running is True, "启动后应保持运行状态"
     await runner.stop()
     await asyncio.sleep(0.1)
+    # stop 已设置 _running = False，task 被取消
     task.cancel()
     try:
         await task
@@ -61,17 +63,21 @@ async def test_run_during_runtime(runner):
         pass
 
 
-def test_handle_message_routing(runner):
+@pytest.mark.asyncio
+async def test_handle_message_routing(runner):
     """handle_platform_message 路由到对应适配器。"""
+    await runner.start()  # 先启动
     adapter = FakeAdapter("telegram")
     message = {"text": "Hello"}
-    result = runner.handle_platform_message(adapter, message)
+    result = await runner.handle_platform_message(adapter, message)
     assert "telegram" in result.lower()
 
 
-def test_handle_message_ignored_when_stopped(runner):
+@pytest.mark.asyncio
+async def test_handle_message_ignored_when_stopped(runner):
     """未启动时不处理消息。"""
+    # runner 默认未启动（_running = False）
     adapter = FakeAdapter("telegram")
     message = {"text": "Hello"}
-    result = runner.handle_platform_message(adapter, message)
+    result = await runner.handle_platform_message(adapter, message)
     assert result is None

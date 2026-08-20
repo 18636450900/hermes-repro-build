@@ -176,6 +176,32 @@ class AIAgent:
 
     # ---- 会话管理 ----
 
+    def switch_model(self, new_model: str, new_provider: Optional[str] = None) -> None:
+        """运行中切换模型（/model 命令）。
+
+        为什么能「不重启切换」：只重建传输实例（transport），
+        会话/工具注册全部保留——生产版同语义（见 03 文档 switch_model）。
+        7b 简化：沿用当前 api_key；仅支持 OpenAI 兼容传输。
+        """
+        from providers import get_provider_profile
+
+        provider = new_provider or self.provider
+        profile = get_provider_profile(provider)
+        if profile is None:
+            raise ValueError(f"未知提供商: {provider}")
+        if profile.requires_api_key and not self.transport.api_key:
+            raise ValueError(f"提供商 {provider} 需要 api_key")
+
+        from agent.transports.chat_completions import ChatCompletionsTransport
+
+        self.transport = ChatCompletionsTransport(
+            model=new_model or profile.default_model,
+            api_key=self.transport.api_key,
+            base_url=profile.base_url,
+        )
+        self.provider = provider
+        self.model = new_model or profile.default_model
+
     def reset_session_state(self) -> None:
         """重置会话级状态（5a：清空当前会话消息，等价 /new 效果）。
 

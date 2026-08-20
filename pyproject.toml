@@ -8,6 +8,7 @@ dependencies = [
     "croniter>=6.0",
     "httpx>=0.28",
     "fire>=0.7",
+    "prompt_toolkit>=3.0",
 ]
 
 [project.optional-dependencies]

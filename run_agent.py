@@ -182,3 +182,56 @@ class AIAgent:
                 "DELETE FROM messages WHERE id=?", (m["id"],)
             )
         self.db.conn.commit()
+
+
+def main(
+    query: str = None,
+    model: str = "",
+    provider: str = "openai",
+    api_key: str = None,
+    base_url: str = "",
+    max_turns: int = 10,
+    list_tools: bool = False,
+    verbose: bool = False,
+):
+    """命令行入口（fire 包装）：`python run_agent.py --query "你好" --provider local`。
+
+    为什么用 fire 而非 argparse：fire 把函数签名自动转成 CLI 标志
+    （--query/--model/...），省去手写解析代码（生产版同款，见 02 指南）。
+    为什么 max_turns 默认 10 而引擎 max_iterations 默认 90：CLI 单跑
+    更保守——交互会话才需要长循环，命令行一次问答不该烧太多 token。
+    """
+    import logging
+
+    if verbose:
+        logging.basicConfig(level=logging.DEBUG)
+
+    agent = AIAgent(
+        provider=provider,
+        model=model or None,
+        api_key=api_key,
+        base_url=base_url or None,
+        max_iterations=max_turns,
+    )
+
+    if list_tools:
+        # Commit 6 接入真实工具系统后这里打印工具清单；当前为占位
+        print("（工具清单将在 Commit 6 接入后可用）")
+        return
+
+    if not query:
+        print("用法: python run_agent.py --query \"你的问题\" --provider openai")
+        return
+
+    result = agent.run_conversation(query)
+    print(f"\n💬 {result['final_response']}")
+    if result.get("tool_calls"):
+        print(f"🔧 本轮调用工具: {', '.join(t['name'] for t in result['tool_calls'])}")
+    if result.get("truncated"):
+        print("⚠️ 达到最大轮数被截断")
+
+
+if __name__ == "__main__":
+    import fire
+
+    fire.Fire(main)

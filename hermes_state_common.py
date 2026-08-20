@@ -44,13 +44,15 @@ CREATE TABLE IF NOT EXISTS schema_version (
 """
 
 
-def connect(db_path: str) -> sqlite3.Connection:
+def connect(db_path: str, check_same_thread: bool = True) -> sqlite3.Connection:
     """打开（不存在则创建）会话库，建表并启用 WAL。
 
+    check_same_thread：生产版默认 True（单线程安全）；
+      Web 仪表盘/测试场景传 False（跨线程使用）。
     为什么 WAL：读写并发比默认 journal 模式好（生产版同款选择）。
     """
     Path(db_path).parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(db_path)
+    conn = sqlite3.connect(db_path, check_same_thread=check_same_thread)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA journal_mode=WAL")
     conn.executescript(SCHEMA_DDL)

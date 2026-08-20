@@ -19,9 +19,9 @@ from hermes_time import iso_now
 class SessionDB(SessionSearchMixin):
     """SQLite 会话库——一个实例持有一个数据库连接。"""
 
-    def __init__(self, db_path: str = "hermes_state.db"):
+    def __init__(self, db_path: str = "hermes_state.db", check_same_thread: bool = True):
         self.db_path = db_path
-        self.conn: sqlite3.Connection = connect(db_path)
+        self.conn: sqlite3.Connection = connect(db_path, check_same_thread=check_same_thread)
 
     # ---- 会话 ----
 
@@ -43,6 +43,13 @@ class SessionDB(SessionSearchMixin):
             q += " WHERE archived = 0"
         q += " ORDER BY updated_at DESC"
         return [dict(r) for r in self.conn.execute(q)]
+
+    def get_session(self, session_id: str) -> Optional[Dict[str, Any]]:
+        """按 ID 获取单个会话。"""
+        row = self.conn.execute(
+            "SELECT * FROM sessions WHERE id = ?", (session_id,)
+        ).fetchone()
+        return dict(row) if row else None
 
     # ---- 消息 ----
 

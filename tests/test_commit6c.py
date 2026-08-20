@@ -94,3 +94,47 @@ def test_engine_calls_real_registry_tool(tmp_path):
     # 第二轮请求里必须包含真实工具结果
     tool_msgs = [m for m in transport.calls[1] if m["role"] == "tool"]
     assert "内容ABC" in tool_msgs[0]["content"]
+
+
+def test_skill_injection_on_matching_trigger(tmp_path, monkeypatch):
+    """技能触发词匹配时，注入到 system 消息中。"""
+    import tools  # noqa: F401 触发自注册
+    from skill_loader import SkillIndex, load_skills
+    from pathlib import Path
+
+    skills_dir = Path(__file__).parent.parent / "skills"
+    idx = SkillIndex(load_skills(skills_dir))
+    ascii_skill = idx.get("ascii-art")
+    assert ascii_skill is not None, "测试依赖 ascii-art 技能存在"
+
+    transport = FakeTransport(
+        [{"text": "好的，我来生成 ASCII 艺术", "tool_calls": [], "usage": {"input_tokens": 1, "output_tokens": 1}}]
+    )
+    agent = AIAgent(provider="local", model="m", base_url="https://mock/v1", db_path=str(tmp_path / "db.sqlite"))
+    agent.transport = transport
+
+    result = agent.run_conversation("帮我生成 ASCII art")
+    assert "回复" not in result["final_response"] or "ASCII" in result["final_response"] or result["final_response"] == "好的，我来生成 ASCII 艺术"
+
+    # 验证 system 消息包含技能内容
+    # 使用深拷贝检查实际传入的消息
+    system_msgs = [m.copy() for m in transport.calls[0] if m["role"] == "system"]
+    assert len(system_msgs) > 0, "应有 system 消息"
+    assert "ascii-art" in system_msgs[0]["content"], "技能内容应注入到 system 消息"
+
+
+def test_no_skill_injection_on_non_matching(tmp_path):
+    """非触发词时，不注入技能内容。"""
+    import tools  # noqa: F401
+    transport = FakeTransport(
+        [{"text": "这是一个普通回复", "tool_calls": [], "usage": {"input_tokens": 1, "output_tokens": 1}}]
+    )
+    agent = AIAgent(provider="local", model="m", base_url="https://mock/v1", db_path=str(tmp_path / "db.sqlite"))
+    agent.transport = transport
+
+    result = agent.run_conversation("今天天气怎么样")
+    assert result["final_response"] == "这是一个普通回复"
+
+    # 验证没有技能注入的 system 消息
+    system_msgs = [m for m in transport.calls[0] if m["role"] == "system" and "技能注入" in m["content"]]
+    assert len(system_msgs) == 0, "非触发词不应注入技能"

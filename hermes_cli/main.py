@@ -34,6 +34,10 @@ def build_parser() -> argparse.ArgumentParser:
     p_chat.add_argument("--provider", default="openai", help="模型提供商")
     p_chat.add_argument("--model", default="", help="模型名")
     p_chat.add_argument("--api-key", default=None, help="API 密钥")
+
+    p_skills = sub.add_parser("skills", help="技能管理")
+    p_skills.add_argument("--list", action="store_true", help="列出全部技能")
+    p_skills.add_argument("--show", metavar="NAME", help="显示指定技能内容")
     return parser
 
 
@@ -86,6 +90,31 @@ def cmd_chat(args: argparse.Namespace) -> int:
     print(f"💬 {result['final_response']}")
     if result.get("tool_calls"):
         print(f"🔧 调用工具: {', '.join(t['name'] for t in result['tool_calls'])}")
+    return 0
+
+
+def cmd_skills(args: argparse.Namespace) -> int:
+    """技能管理：--list 全部；--show 单技能内容（8b）。"""
+    from pathlib import Path
+
+    from skill_loader import SkillIndex, load_skills
+
+    skills_dir = Path(__file__).resolve().parent.parent / "skills"
+    idx = SkillIndex(load_skills(skills_dir))
+
+    if args.show:
+        skill = idx.get(args.show)
+        if skill is None:
+            print(f"技能不存在: {args.show}")
+            return 1
+        print(f"# {skill.name}\n描述: {skill.description}\n触发: {skill.trigger}\n")
+        print(skill.body)
+        return 0
+
+    # 默认/--list：表格输出
+    print(f"{'名称':<20} {'描述'}")
+    for s in idx.list():
+        print(f"  {s.name:<20} {s.description}")
     return 0
 
 

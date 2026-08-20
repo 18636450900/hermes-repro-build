@@ -57,6 +57,8 @@ class AIAgent:
         #    为什么绑定会话：消息持久化是「记忆/连续对话」的地基（Commit 2）。
         self.db = SessionDB(db_path)
         self.session_id = session_id or self.db.create_session(title=f"{provider}:{model}")
+        # 8b: 记录最新一轮用户输入（_load_skills 触发词匹配用）
+        self._last_user_message = ""
 
     # ---- 对话 ----
 
@@ -84,7 +86,23 @@ class AIAgent:
 
         # 2) 持久化用户消息（先落库再调模型——崩溃也不丢输入）
         self.db.append_message(self.session_id, "user", user_message)
+        self._last_user_message = user_message  # 8b: 更新最新输入用于技能匹配
         messages.append({"role": "user", "content": user_message})
+
+        # 8b: 注入匹配的技能内容到系统消息（首次进入循环前）
+        skills_context = self._load_skills()
+        if skills_context:
+            # 检查是否已有 system 消息
+            has_system = any(m["role"] == "system" for m in messages)
+            if has_system:
+                # 追加到现有 system 消息末尾
+                for m in messages:
+                    if m["role"] == "system":
+                        m["content"] += f"\n\n[技能注入]\n{skills_context}"
+                        break
+            else:
+                # 插入到 messages 开头
+                messages.insert(0, {"role": "system", "content": f"[技能注入]\n{skills_context}"})
 
         iterations = 0
         all_tool_calls: List[Dict[str, Any]] = []
@@ -175,6 +193,29 @@ class AIAgent:
         return dispatch(name, tool_call.get("arguments", {}))
 
     # ---- 会话管理 ----
+
+    def _load_skills(self) -> str:
+        """加载并拼接当前会话可用的技能内容（注入到对话上下文）。
+
+        为什么按对话文本匹配而非硬编码：技能是通用知识，
+        只在用户输入「命中触发词」时才注入，避免上下文被无关内容稀释。
+        8b 实现「触发词粗匹配」；生产版会做 embedding 向量化召回（见 09_技能系统_SKILLS.md）。
+        """
+        from pathlib import Path
+
+        from skill_loader import SkillIndex, load_skills
+
+        skills_dir = Path(__file__).parent / "skills"
+        idx = SkillIndex(load_skills(skills_dir))
+        if not self._last_user_message:
+            return ""
+        hits = idx.match(self._last_user_message)
+        if not hits:
+            return ""
+        sections = []
+        for s in hits:
+            sections.append(f"# 激活技能: {s.name}\n{s.description}\n---\n{s.body}\n")
+        return "\n".join(sections)
 
     def switch_model(self, new_model: str, new_provider: Optional[str] = None) -> None:
         """运行中切换模型（/model 命令）。

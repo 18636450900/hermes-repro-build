@@ -63,10 +63,14 @@ class AIAgent:
         return self.run_conversation(message)["final_response"]
 
     def run_conversation(self, user_message: str) -> Dict[str, Any]:
-        """单轮对话：组装消息 → 传输补全 → 回写会话 → 返回结果。
+        """单轮对话 + 工具调用循环：思考→工具→回填→再思考，直到模型停。
 
-        5b 将把这里扩展成「工具调用循环」——先以最简形态打通数据流：
-        历史加载 → 追加用户消息 → 调 LLM → 回写助手消息 → 记用量。
+        循环终止条件：模型不再返回工具调用，或达到 max_iterations 上限。
+        为什么工具结果要回填：工具的执行结果（role=tool 消息）是模型
+        继续推理的上下文——不回填模型就不知道工具返回了什么。
+        为什么无 handler 不中断：工具未注册时给模型一个占位结果，
+        让它自己决定下一步（而不是整轮对话崩溃）。
+        为什么限 max_iterations：防止模型陷入无限工具循环烧钱。
         """
         # 1) 加载历史（连续对话：每次从会话库取全量上下文）
         history = self.db.get_messages(self.session_id)
@@ -80,20 +84,89 @@ class AIAgent:
         self.db.append_message(self.session_id, "user", user_message)
         messages.append({"role": "user", "content": user_message})
 
-        # 3) 调 LLM（5a：非流式补全）
-        result = self.transport.complete(messages)
-        final_text = result["text"]
+        iterations = 0
+        all_tool_calls: List[Dict[str, Any]] = []
 
-        # 4) 回写助手消息 + 记录用量
-        self.db.append_message(self.session_id, "assistant", final_text)
-        usage = result.get("usage", {})
-        self.db.add_usage(
-            self.session_id,
-            usage.get("input_tokens", 0),
-            usage.get("output_tokens", 0),
-        )
+        while iterations < self.max_iterations:
+            iterations += 1
+            # 3) 调 LLM
+            result = self.transport.complete(messages)
+            final_text = result["text"]
+            tool_calls = result.get("tool_calls", [])
 
-        return {"final_response": final_text, "tool_calls": result.get("tool_calls", [])}
+            usage = result.get("usage", {})
+            self.db.add_usage(
+                self.session_id,
+                usage.get("input_tokens", 0),
+                usage.get("output_tokens", 0),
+            )
+
+            # 4) 有工具调用 → 执行 → 回填 → 继续循环
+            if tool_calls:
+                all_tool_calls.extend(tool_calls)
+                # 助手消息（含工具调用声明）先落库，保证会话可重建
+                self.db.append_message(self.session_id, "assistant", final_text)
+                for tc in tool_calls:
+                    tool_result = self._execute_tool(tc)
+                    # 工具结果以 role=tool 消息回填进对话上下文
+                    messages.append(
+                        {
+                            "role": "assistant",
+                            "content": final_text,
+                            "tool_calls": [
+                                {
+                                    "id": tc["id"],
+                                    "name": tc["name"],
+                                    "arguments": tc.get("arguments", {}),
+                                }
+                            ],
+                        }
+                    )
+                    messages.append(
+                        {
+                            "role": "tool",
+                            "tool_call_id": tc["id"],
+                            "content": tool_result,
+                        }
+                    )
+                    self.db.append_message(
+                        self.session_id, "tool", tool_result, tool_name=tc["name"]
+                    )
+                continue  # 回填完毕，进入下一轮思考
+
+            # 5) 无工具调用 → 对话结束，回写最终回复
+            self.db.append_message(self.session_id, "assistant", final_text)
+            return {
+                "final_response": final_text,
+                "tool_calls": all_tool_calls,
+                "iterations": iterations,
+            }
+
+        # 达到 max_iterations 仍未结束：返回已累积的最终文本（不抛错）
+        return {
+            "final_response": final_text,  # noqa: F821 循环内必有赋值
+            "tool_calls": all_tool_calls,
+            "iterations": iterations,
+            "truncated": True,
+        }
+
+    def _execute_tool(self, tool_call: Dict[str, Any]) -> str:
+        """执行一个工具调用，返回字符串结果。
+
+        为什么走 self.tool_registry 接口而非直接 import 工具：引擎不依赖
+        具体工具实现（Commit 6 才接入真实 registry）——先注入假执行器验证
+        循环逻辑，工具系统就绪后无缝替换。
+        """
+        name = tool_call.get("name", "")
+        handler = getattr(self, "tool_registry", None) or {}
+        fn = handler.get(name)
+        if fn is None:
+            return f"工具 <{name}> 未注册（占位结果）"
+        try:
+            result = fn(tool_call.get("arguments", {}))
+            return result if isinstance(result, str) else str(result)
+        except Exception as exc:  # 工具异常也要回填给模型，而不是中断对话
+            return f"工具 <{name}> 执行失败: {exc}"
 
     # ---- 会话管理 ----
 

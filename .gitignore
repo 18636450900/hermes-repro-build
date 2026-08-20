@@ -1,0 +1,16 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+build/
+dist/
+
+# 状态库与数据
+*.db
+*.sqlite3
+
+# 编辑器
+.idea/
+.vscode/

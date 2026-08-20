@@ -19,8 +19,10 @@ from hermes_constants import VERSION
 def _print_help() -> None:
     print(
         "可用命令:\n"
-        "  /model <provider[:model]>  切换模型（示例: /model openrouter:gpt-4o）\n"
+        "  /model <provider:<model>>  切换模型（示例: /model openrouter:gpt-4o）\n"
         "  /model --list              列出提供商\n"
+        "  /skills --list             列出所有技能\n"
+        "  /skills --show <name>      显示指定技能内容\n"
         "  /new                       清空当前会话\n"
         "  /help                      显示本帮助\n"
         "  /quit                      退出\n"
@@ -82,6 +84,33 @@ def run_interactive(
             new_provider, new_model = spec.split(":", 1)
             current.switch_model(new_model, new_provider)
             print(f"✅ 已切换: {new_provider}:{new_model}")
+            continue
+        if text == "/skills --list":
+            # 8c: 列出所有技能
+            from skill_loader import SkillIndex, load_skills
+            from pathlib import Path
+            skills_dir = Path("skills")
+            idx = SkillIndex(load_skills(skills_dir))
+            print(f"\n{'名称':<20} {'描述'}")
+            for s in idx.list():
+                print(f"  {s.name:<20} {s.description}")
+            print()
+            continue
+        if text.startswith("/skills --show"):
+            # 8c: 显示指定技能
+            from skill_loader import SkillIndex, load_skills
+            from pathlib import Path
+            skill_name = text.replace("/skills --show", "").strip()
+            skills_dir = Path("skills")
+            idx = SkillIndex(load_skills(skills_dir))
+            skill = idx.get(skill_name)
+            if skill is None:
+                print(f"技能不存在: {skill_name}")
+            else:
+                print(f"\n# {skill.name}")
+                print(f"描述: {skill.description}")
+                print(f"触发: {skill.trigger}")
+                print("\n" + skill.body + "\n")
             continue
         if text.startswith("/"):
             print(f"未知命令: {text}（/help 查看）")

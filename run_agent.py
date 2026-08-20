@@ -34,6 +34,8 @@ class AIAgent:
         #    引擎零改动（Commit 3 的设计兑现）。
         from providers import get_provider_profile
 
+        import tools  # noqa: F401  触发工具自注册（6c 起引擎持有完整工具表）
+
         profile = get_provider_profile(provider)
         if profile is None:
             raise ValueError(f"未知提供商: {provider}（可用: 见 providers.list_providers()）")
@@ -153,20 +155,24 @@ class AIAgent:
     def _execute_tool(self, tool_call: Dict[str, Any]) -> str:
         """执行一个工具调用，返回字符串结果。
 
-        为什么走 self.tool_registry 接口而非直接 import 工具：引擎不依赖
-        具体工具实现（Commit 6 才接入真实 registry）——先注入假执行器验证
-        循环逻辑，工具系统就绪后无缝替换。
+        优先级：① 注入的 self.tool_registry（dict，测试/临时替换用）
+        ② 编排层 model_tools.dispatch（走真实注册表，6c 起默认路径）。
+        为什么保留注入优先：测试可注入假执行器验证循环逻辑，
+        生产路径则完全走注册表——两全。
         """
         name = tool_call.get("name", "")
-        handler = getattr(self, "tool_registry", None) or {}
-        fn = handler.get(name)
-        if fn is None:
-            return f"工具 <{name}> 未注册（占位结果）"
-        try:
-            result = fn(tool_call.get("arguments", {}))
-            return result if isinstance(result, str) else str(result)
-        except Exception as exc:  # 工具异常也要回填给模型，而不是中断对话
-            return f"工具 <{name}> 执行失败: {exc}"
+        injected = getattr(self, "tool_registry", None)
+        if isinstance(injected, dict) and name in injected:
+            try:
+                result = injected[name](tool_call.get("arguments", {}))
+                return result if isinstance(result, str) else str(result)
+            except Exception as exc:  # 工具异常回填错误而非中断对话
+                return f"工具 <{name}> 执行失败: {exc}"
+
+        # 默认路径：真实注册表（tools 包已在 __init__ 触发自注册）
+        from model_tools import dispatch
+
+        return dispatch(name, tool_call.get("arguments", {}))
 
     # ---- 会话管理 ----
 
@@ -206,6 +212,17 @@ def main(
     if verbose:
         logging.basicConfig(level=logging.DEBUG)
 
+    if list_tools:
+        # 6c：真实工具清单（tools 包自注册后 registry 即就绪）。
+        # 为什么在构造 AIAgent 之前：列出工具不需要模型/密钥，
+        # 提前返回避免无 key 环境误报（真实踩坑）。
+        import tools  # noqa: F401 触发自注册
+        from tools.registry import list_tools as _list
+
+        for t in _list():
+            print(f"  {t.name:<16} [{t.toolset}] {t.description}")
+        return
+
     agent = AIAgent(
         provider=provider,
         model=model or None,
@@ -213,11 +230,6 @@ def main(
         base_url=base_url or None,
         max_iterations=max_turns,
     )
-
-    if list_tools:
-        # Commit 6 接入真实工具系统后这里打印工具清单；当前为占位
-        print("（工具清单将在 Commit 6 接入后可用）")
-        return
 
     if not query:
         print("用法: python run_agent.py --query \"你的问题\" --provider openai")

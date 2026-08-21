@@ -29,9 +29,9 @@ def test_browser_navigate_sync():
     """测试同步导航函数"""
     from tools.browser_tool import browser_navigate
 
-    # 应该返回错误消息（因为没有真实浏览器）
     result = browser_navigate("https://example.com")
-    assert "playwright" in result.lower() or "error" in result.lower() or "not installed" in result.lower()
+    # 如果没有 playwright，应该返回错误信息
+    assert "playwright" in result.lower() or "error" in result.lower()
 
 
 def test_browser_screenshot_sync():
@@ -39,7 +39,7 @@ def test_browser_screenshot_sync():
     from tools.browser_tool import browser_screenshot
 
     result = browser_screenshot()
-    assert "error" in result.lower() or "not installed" in result.lower()
+    assert "playwright" in result.lower() or "error" in result.lower()
 
 
 def test_browser_click_sync():
@@ -47,7 +47,7 @@ def test_browser_click_sync():
     from tools.browser_tool import browser_click
 
     result = browser_click("#some-selector")
-    assert "error" in result.lower() or "not installed" in result.lower()
+    assert "playwright" in result.lower() or "error" in result.lower()
 
 
 def test_browser_fill_sync():
@@ -55,7 +55,7 @@ def test_browser_fill_sync():
     from tools.browser_tool import browser_fill
 
     result = browser_fill("input", "test value")
-    assert "error" in result.lower() or "not installed" in result.lower()
+    assert "playwright" in result.lower() or "error" in result.lower()
 
 
 def test_browser_get_content_sync():
@@ -63,7 +63,7 @@ def test_browser_get_content_sync():
     from tools.browser_tool import browser_get_content
 
     result = browser_get_content()
-    assert "error" in result.lower() or "not installed" in result.lower()
+    assert "playwright" in result.lower() or "error" in result.lower()
 
 
 def test_tavily_search_without_key():

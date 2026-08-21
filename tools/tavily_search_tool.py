@@ -5,6 +5,16 @@ Simplified version of production tools/web_tools.py.
 
 生产版参考: tools/web_tools.py
 简化版职责: Tavily web search 工具
+
+【为什么选 Tavily】——专为 AI Agent 设计：
+- 返回结果含摘要，不是原始 HTML
+- 支持 "basic"/"advanced" 搜索深度
+- 可选 AI 生成答案（include_answer=True）
+- 对中文搜索支持较好
+
+【API 端点】：
+- POST https://api.tavily.com/search - 搜索网页
+- POST https://api.tavily.com/extract - 提取网页内容
 """
 
 import json
@@ -23,40 +33,20 @@ class TavilySearchTool:
     """Tavily Web Search 工具（简化版）"""
 
     def __init__(self, api_key: Optional[str] = None):
-    def search(self, query, max_results=5, search_depth="basic", include_answer=False, task_id=None):
-        """搜索网页。
+        self.api_key = api_key or os.getenv("TAVILY_API_KEY")
 
-        【Tavily API】——为什么选 Tavily：
-        - 专为 AI Agent 设计，返回结果含摘要而非原始 HTML
-        - 支持 "basic"/"advanced" 搜索深度（advanced 更慢但更准）
-        - 可选 AI 生成答案（include_answer=True），适合快速问答
+    def search(self, query: str, max_results: int = 5, search_depth: str = "basic",
+               include_answer: bool = False, task_id: str = None) -> str:
+        """搜索网页。
 
         【search_depth 的区别】：
         - basic：只搜索，速度快（推荐默认）
         - advanced：搜索+内容提取+LLM 总结，慢但结果质量好
         - advanced 适用于复杂问题，basic 适用于简单事实查询
-        """
-        self.api_key = api_key or os.getenv("TAVILY_API_KEY")
 
-    def search(
-        self,
-        query: str,
-        max_results: int = 5,
-        search_depth: str = "basic",
-        include_answer: bool = False,
-        task_id: str = None
-    ) -> str:
-        """搜索网页
-
-        Args:
-            query: 搜索查询
-            max_results: 最大结果数
-            search_depth: 搜索深度 ("basic" 或 "advanced")
-            include_answer: 是否包含 AI 生成的答案
-            task_id: 任务 ID（用于 session 追踪）
-
-        Returns:
-            JSON 格式搜索结果
+        【max_results 限制】：
+        - Tavily API 最多返回 10 条结果
+        - 这里限制为 min(max_results, 10)，防止超限报错
         """
         if not self.api_key:
             return json.dumps({
@@ -115,19 +105,13 @@ class TavilySearchTool:
                 "results": []
             }, ensure_ascii=False)
 
-    def extract(
-        self,
-        urls: List[str],
-        task_id: str = None
-    ) -> str:
-        """提取网页内容
+    def extract(self, urls: List[str], task_id: str = None) -> str:
+        """提取网页内容。
 
-        Args:
-            urls: 网页 URL 列表
-            task_id: 任务 ID
-
-        Returns:
-            JSON 格式的提取结果
+        【extract 与 search 的区别】：
+        - search：搜索引擎，返回摘要列表
+        - extract：给定 URL，提取完整内容
+        - 两者配合使用：先 search 找链接，再 extract 取内容
         """
         if not self.api_key:
             return json.dumps({

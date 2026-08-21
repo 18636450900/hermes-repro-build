@@ -7,6 +7,11 @@
 - bind_transport/reset_transport：全局传输上下文管理
 
 repro 版简化为：基于队列的内存传输（模拟 stdio）。
+
+【为什么用队列模拟 stdio】——便于测试：
+- 真实 stdio 难以在单元测试中模拟
+- 用 Queue 可以预置输入、断言输出
+- 生产版同样需要测试，但用 subprocess 模拟
 """
 
 from __future__ import annotations
@@ -21,7 +26,14 @@ logger = logging.getLogger(__name__)
 
 
 class Transport:
-    """传输基类——抽象 JSON-RPC 消息通道。"""
+    """传输基类——抽象 JSON-RPC 消息通道。
+
+    【为什么有基类】——方便扩展其他传输方式：
+    - StdioTransport：stdin/stdout（当前实现）
+    - WebSocketTransport：WebSocket（未来扩展）
+    - HTTPTransport：HTTP POST（未来扩展）
+    统一接口，引擎层不需要感知具体传输方式
+    """
 
     def send(self, message: Dict[str, Any]) -> None:
         """发送消息。"""
@@ -88,6 +100,11 @@ class JsonRpcGatewayClient:
 
     生产版：apps/shared/JsonRpcGatewayClient.ts
     repro 版：Python 模拟版。
+
+    【为什么区分 request 和 notify】：
+    - request：需要等待响应，用于方法调用
+    - notify：无需响应，用于事件通知（如状态更新）
+    这样前端可以同时发送命令和接收推送
     """
 
     def __init__(self, transport: StdioTransport):
@@ -97,7 +114,13 @@ class JsonRpcGatewayClient:
 
     def request(self, method: str, params: Optional[Dict] = None,
                 timeout: float = 30.0) -> Any:
-        """发送 JSON-RPC 请求并等待响应。"""
+        """发送 JSON-RPC 请求并等待响应。
+
+        【request_id 的作用】：
+        - 每个请求有唯一 ID，响应时用 id 匹配
+        - 自增计数器保证 ID 不重复
+        - 支持并发请求（多个 request 同时发出）
+        """
         self._request_id += 1
         req_id = self._request_id
         request = {
@@ -109,8 +132,9 @@ class JsonRpcGatewayClient:
         self._transport.send(request)
 
         # 等待响应（简化：轮询输入队列，模拟服务端回写）
-        start = __import__("time").time()
-        while __import__("time").time() - start < timeout:
+        import time
+        start = time.time()
+        while time.time() - start < timeout:
             try:
                 resp = self._transport._input.get(timeout=0.1)
                 if isinstance(resp, dict) and resp.get("id") == req_id:

@@ -29,7 +29,6 @@ class AnthropicAdapter:
     """Anthropic Claude API 适配器（简化版）"""
 
     def __init__(self, api_key: Optional[str] = None, base_url: Optional[str] = None):
-    def __init__(self, api_key=None, base_url=None):
         """初始化 Anthropic 适配器。
 
         【为什么 base_url 可配置】——支持 Claude API 的不同端点：
@@ -40,7 +39,7 @@ class AnthropicAdapter:
         self.api_key = api_key or os.getenv("ANTHROPIC_API_KEY")
         self.base_url = base_url or ANTHROPIC_API_BASE
 
-    def _convert_messages(self, messages):
+    def _convert_messages(self, messages: List[Dict]) -> List[Dict]:
         """将内部消息格式转换为 Anthropic 格式。
 
         【格式差异】——Anthropic 与 OpenAI 的关键区别：
@@ -49,11 +48,6 @@ class AnthropicAdapter:
         - Anthropic 的工具调用是 content blocks 形式，不是独立字段
         这里做最小兼容转换，让同一套引擎代码能对接两家 API
         """
-        self.api_key = api_key or os.getenv("ANTHROPIC_API_KEY")
-        self.base_url = base_url or ANTHROPIC_API_BASE
-
-    def _convert_messages(self, messages: List[Dict]) -> List[Dict]:
-        """将内部消息格式转换为 Anthropic 格式"""
         converted = []
         for msg in messages:
             role = msg.get("role", "user")

@@ -5,6 +5,12 @@ Simplified version of production tools/mcp_tool.py.
 
 生产版参考: tools/mcp_tool.py
 简化版职责: MCP 协议基础客户端
+
+【MCP 协议】——为什么需要它：
+- Model Context Protocol 是 AI 工具调用的标准协议
+- 让 LLM 能动态发现并调用外部工具
+- 工具服务器独立运行，与 LLM 解耦
+- 类似 Claude Code 的 tools/server 架构
 """
 
 import json
@@ -23,7 +29,13 @@ MCP_HTTP = "http"
 
 
 class MCPClient:
-    """MCP 客户端（简化版）"""
+    """MCP 客户端（简化版）
+
+    【子进程设计】——为什么用 Popen：
+    - MCP 服务器是独立程序（如 npx @modelcontextprotocol/server-filesystem）
+    - 客户端通过 stdin/stdout 与服务器通信
+    - Popen 可以双向读写子进程的标准流
+    """
 
     def __init__(self, server_name: str, command: str, args: List[str] = None,
                  env: Dict[str, str] = None):
@@ -35,7 +47,6 @@ class MCPClient:
         self.request_id = 0
 
     async def initialize(self) -> Dict:
-    async def initialize(self):
         """初始化 MCP 连接。
 
         【MCP 协议握手流程】：
@@ -44,27 +55,11 @@ class MCPClient:
         3. 服务端返回 capabilities（支持哪些功能）
         4. 握手成功后可调用 tools/list 和 tools/call
 
-        【为什么用子进程】——MCP 服务器是独立进程：
-        - MCP 协议设计为进程间通信（stdio）
-        - 每个 MCP 服务器是一个独立程序（如 filesystem server）
-        - 客户端通过 stdin/stdout 发送 JSON-RPC 消息
-
         【request_id 的作用】——JSON-RPC 2.0 要求：
         - 每个请求有唯一 ID，响应时用 id 匹配
         - 自增计数器保证 ID 不重复
         - 多线程环境下需注意并发问题（本简化版串行处理）
         """
-        full_args = [self.command] + self.args
-        self.process = subprocess.Popen(
-            full_args,
-            stdin=subprocess.PIPE,
-            output=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            env={**os.environ, **self.env}
-        )
-
-        """初始化 MCP 连接"""
-        # 启动子进程
         full_args = [self.command] + self.args
         self.process = subprocess.Popen(
             full_args,

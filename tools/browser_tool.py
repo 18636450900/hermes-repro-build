@@ -5,6 +5,17 @@ Simplified version of production tools/browser_tool.py.
 
 生产版参考: tools/browser_tool.py (5474行)
 简化版职责: 基础浏览器操作（导航、截图、点击、输入）
+
+【为什么用 Playwright】——对比其他方案：
+- Selenium：需要单独启动 WebDriver，配置复杂
+- Playwright：自带浏览器，跨平台，支持异步
+- Puppeteer：仅 Node.js，Python 支持差
+- Playwright 是目前最流行的 Python 浏览器自动化库
+
+【headless 模式】——为什么默认无头：
+- 服务器/CI 环境没有显示器，必须有 headless
+- 桌面环境可选 False 开启 GUI 模式（调试用）
+- headless 模式下浏览器更快、更稳定
 """
 
 import json
@@ -30,7 +41,6 @@ class BrowserTool:
         self.task_sessions: Dict[str, Dict] = {}
 
     async def _ensure_browser(self):
-    async def _ensure_browser(self):
         """确保浏览器已启动。
 
         【懒启动】——为什么不直接在 __init__ 启动浏览器：
@@ -48,18 +58,6 @@ class BrowserTool:
         - 返回 JSON 错误信息比抛异常更友好
         - 引擎收到错误消息后可告知用户安装 playwright
         """
-        if self.browser is None:
-            try:
-                from playwright.async_api import async_playwright
-                pw = await async_playwright().start()
-                self.browser = await pw.chromium.launch(headless=self.headless)
-                self.page = await self.browser.new_page()
-            except ImportError:
-                self._playwright_error = "playwright is required. Install with: pip install playwright"
-                return False
-        return True
-
-        """确保浏览器已启动"""
         if self.browser is None:
             try:
                 from playwright.async_api import async_playwright

@@ -35,6 +35,34 @@ class MCPClient:
         self.request_id = 0
 
     async def initialize(self) -> Dict:
+    async def initialize(self):
+        """初始化 MCP 连接。
+
+        【MCP 协议握手流程】：
+        1. 客户端启动子进程（npx 命令）
+        2. 发送 initialize 请求（声明协议版本、客户端信息）
+        3. 服务端返回 capabilities（支持哪些功能）
+        4. 握手成功后可调用 tools/list 和 tools/call
+
+        【为什么用子进程】——MCP 服务器是独立进程：
+        - MCP 协议设计为进程间通信（stdio）
+        - 每个 MCP 服务器是一个独立程序（如 filesystem server）
+        - 客户端通过 stdin/stdout 发送 JSON-RPC 消息
+
+        【request_id 的作用】——JSON-RPC 2.0 要求：
+        - 每个请求有唯一 ID，响应时用 id 匹配
+        - 自增计数器保证 ID 不重复
+        - 多线程环境下需注意并发问题（本简化版串行处理）
+        """
+        full_args = [self.command] + self.args
+        self.process = subprocess.Popen(
+            full_args,
+            stdin=subprocess.PIPE,
+            output=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            env={**os.environ, **self.env}
+        )
+
         """初始化 MCP 连接"""
         # 启动子进程
         full_args = [self.command] + self.args

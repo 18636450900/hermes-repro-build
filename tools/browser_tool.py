@@ -30,6 +30,35 @@ class BrowserTool:
         self.task_sessions: Dict[str, Dict] = {}
 
     async def _ensure_browser(self):
+    async def _ensure_browser(self):
+        """确保浏览器已启动。
+
+        【懒启动】——为什么不直接在 __init__ 启动浏览器：
+        - 浏览器启动耗时（~2秒），很多场景用不到
+        - 占用内存（Chromium ~300MB），不用时应释放
+        - 首次操作时才启动，节省资源（生产版同样懒加载）
+
+        【headless 模式】——为什么默认无头：
+        - 服务器/CI 环境没有显示器，必须有 headless
+        - 桌面环境可选 False 开启 GUI 模式（调试用）
+        - headless 模式下浏览器更快、更稳定
+
+        【为什么静默处理 ImportError】——降级而非崩溃：
+        - playwright 是可选依赖，用户可能没装
+        - 返回 JSON 错误信息比抛异常更友好
+        - 引擎收到错误消息后可告知用户安装 playwright
+        """
+        if self.browser is None:
+            try:
+                from playwright.async_api import async_playwright
+                pw = await async_playwright().start()
+                self.browser = await pw.chromium.launch(headless=self.headless)
+                self.page = await self.browser.new_page()
+            except ImportError:
+                self._playwright_error = "playwright is required. Install with: pip install playwright"
+                return False
+        return True
+
         """确保浏览器已启动"""
         if self.browser is None:
             try:

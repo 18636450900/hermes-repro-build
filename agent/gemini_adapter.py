@@ -28,6 +28,27 @@ class GeminiAdapter:
     """Google Gemini API 适配器（简化版）"""
 
     def __init__(self, api_key: Optional[str] = None, base_url: Optional[str] = None):
+    def _convert_tools(self, tools):
+        """转换工具定义到 Gemini 格式。
+
+        【工具定义格式差异】：
+        - OpenAI: {"type": "function", "function": {"name": ..., "parameters": ...}}
+        - Gemini: {"functionDeclarations": [{"name": ..., "description": ..., "parameters": ...}]}
+        这里做格式转换，让引擎层不需要感知下游 API 的差异
+        """
+        gemini_tools = []
+        for tool in tools:
+            gemini_tool = {"functionDeclarations": []}
+            if "function" in tool:
+                func = tool["function"]
+                gemini_tool["functionDeclarations"].append({
+                    "name": func["name"],
+                    "description": func.get("description", ""),
+                    "parameters": func.get("parameters", {})
+                })
+            gemini_tools.append(gemini_tool)
+        return gemini_tools
+
         self.api_key = api_key or os.getenv("GOOGLE_API_KEY")
         self.base_url = base_url or GEMINI_API_BASE
 

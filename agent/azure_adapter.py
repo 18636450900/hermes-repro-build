@@ -29,6 +29,26 @@ class AzureOpenAIAdapter:
         self.azure_ad_token = azure_ad_token or os.getenv("AZURE_AD_TOKEN")
 
     def _build_headers(self) -> Dict[str, str]:
+    def _build_headers(self):
+        """构建 Azure OpenAI 认证头。
+
+        【两种认证方式】：
+        1. API Key：headers["api-key"] = self.api_key（最常见）
+        2. Azure AD Token：headers["Authorization"] = f"Bearer {token}"（企业场景）
+        优先使用 Azure AD Token，兼容企业身份管理
+
+        【为什么 endpoint 不能省】——Azure 与 OpenAI 的差异：
+        - OpenAI: https://api.openai.com/v1/chat/completions
+        - Azure: https://<resource>.openai.azure.com/openai/deployments/<deployment>/chat/completions
+        - 多了 resource 名称和 deployment 名称两层
+        """
+        headers = {"Content-Type": "application/json"}
+        if self.azure_ad_token:
+            headers["Authorization"] = f"Bearer {self.azure_ad_token}"
+        elif self.api_key:
+            headers["api-key"] = self.api_key
+        return headers
+
         """构建认证头"""
         headers = {
             "Content-Type": "application/json",

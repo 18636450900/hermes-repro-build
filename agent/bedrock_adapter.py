@@ -35,6 +35,25 @@ class BedrockAdapter:
         self.aws_session_token = aws_session_token or os.getenv("AWS_SESSION_TOKEN")
 
     def _convert_messages(self, messages: List[Dict]) -> List[Dict]:
+    def __init__(self, region_name="us-east-1", aws_access_key=None,
+                 aws_secret_key=None, aws_session_token=None):
+        """初始化 Bedrock 适配器。
+
+        【为什么用 boto3】——AWS SDK 是调用 Bedrock 的标准方式：
+        - boto3 处理了 AWS SigV4 签名（认证）
+        - 自动处理区域选择、会话令牌等 AWS 特有概念
+        - 生产版同样用 boto3，这里保持接口一致
+
+        【region_name 的作用】——Bedrock 模型按区域可用：
+        - 不是所有模型在所有 AWS 区域都可用
+        - 默认 us-east-1（弗吉尼亚），生产环境可按需调整
+        - 调用前会验证该区域是否支持所选模型
+        """
+        self.region_name = region_name
+        self.aws_access_key = aws_access_key or os.getenv("AWS_ACCESS_KEY_ID")
+        self.aws_secret_key = aws_secret_key or os.getenv("AWS_SECRET_ACCESS_KEY")
+        self.aws_session_token = aws_session_token or os.getenv("AWS_SESSION_TOKEN")
+
         """转换消息格式为 Bedrock Converse 格式"""
         converted = []
         for msg in messages:

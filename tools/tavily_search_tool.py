@@ -23,6 +23,19 @@ class TavilySearchTool:
     """Tavily Web Search 工具（简化版）"""
 
     def __init__(self, api_key: Optional[str] = None):
+    def search(self, query, max_results=5, search_depth="basic", include_answer=False, task_id=None):
+        """搜索网页。
+
+        【Tavily API】——为什么选 Tavily：
+        - 专为 AI Agent 设计，返回结果含摘要而非原始 HTML
+        - 支持 "basic"/"advanced" 搜索深度（advanced 更慢但更准）
+        - 可选 AI 生成答案（include_answer=True），适合快速问答
+
+        【search_depth 的区别】：
+        - basic：只搜索，速度快（推荐默认）
+        - advanced：搜索+内容提取+LLM 总结，慢但结果质量好
+        - advanced 适用于复杂问题，basic 适用于简单事实查询
+        """
         self.api_key = api_key or os.getenv("TAVILY_API_KEY")
 
     def search(

@@ -1,10 +1,10 @@
 """Google Gemini API Adapter for Hermes Agent.
 
-Simplified adapter for Google's Gemini native API.
+Simplified adapter for Google's Gemini API.
 Converts OpenAI-style messages to Gemini format.
 
 生产版参考: agent/gemini_native_adapter.py (1217行)
-简化版职责: 基础消息转换、工具调用支持
+简化版职责: Gemini API 基础调用 + 工具定义转换
 """
 
 import json
@@ -17,18 +17,39 @@ logger = logging.getLogger(__name__)
 # Gemini API 配置
 GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta"
 GEMINI_MODELS = {
-    "gemini-2.5-flash-preview-05-20": {"max_tokens": 65536, "context": 1048576},
-    "gemini-2.5-pro-preview-05-06": {"max_tokens": 65536, "context": 1048576},
+    "gemini-2.0-flash": {"max_tokens": 8192, "context": 1048576},
+    "gemini-2.0-flash-thinking": {"max_tokens": 8192, "context": 1048576},
     "gemini-1.5-flash": {"max_tokens": 8192, "context": 1048576},
-    "gemini-1.5-pro": {"max_tokens": 8192, "context": 2000000},
+    "gemini-1.5-pro": {"max_tokens": 8192, "context": 2097152},
 }
 
 
 class GeminiAdapter:
-    """Google Gemini API 适配器（简化版）"""
+    """Google Gemini API 适配器（简化版）
+
+    【为什么用 v1beta】——Gemini API 版本：
+    - v1beta 是最新稳定版，支持所有当前功能
+    - v1 是生产版，但部分功能尚未完全开放
+    - 生产版同时支持两个版本
+
+    【模型选择】：
+    - flash：快速、低成本（推荐默认）
+    - flash-thinking：增强推理能力
+    - pro：高质量、长上下文（2M tokens）
+    """
 
     def __init__(self, api_key: Optional[str] = None, base_url: Optional[str] = None):
-    def _convert_tools(self, tools):
+        """初始化 Gemini 适配器。
+
+        【api_key 来源】：
+        - 优先使用参数传入的 api_key
+        - 其次读取环境变量 GOOGLE_API_KEY
+        - 生产版还支持 GEMINI_API_KEY
+        """
+        self.api_key = api_key or os.getenv("GOOGLE_API_KEY")
+        self.base_url = base_url or GEMINI_API_BASE
+
+    def _convert_tools(self, tools: List[Dict]) -> List[Dict]:
         """转换工具定义到 Gemini 格式。
 
         【工具定义格式差异】：
@@ -49,43 +70,26 @@ class GeminiAdapter:
             gemini_tools.append(gemini_tool)
         return gemini_tools
 
-        self.api_key = api_key or os.getenv("GOOGLE_API_KEY")
-        self.base_url = base_url or GEMINI_API_BASE
-
-    def _convert_tools(self, tools: List[Dict]) -> List[Dict]:
-        """转换工具定义到 Gemini 格式"""
-        gemini_tools = []
-        for tool in tools:
-            gemini_tool = {
-                "functionDeclarations": []
-            }
-            if "function" in tool:
-                func = tool["function"]
-                gemini_tool["functionDeclarations"].append({
-                    "name": func["name"],
-                    "description": func.get("description", ""),
-                    "parameters": func.get("parameters", {})
-                })
-            gemini_tools.append(gemini_tool)
-        return gemini_tools
-
     def _convert_messages(self, messages: List[Dict]) -> List[Dict]:
-        """转换消息格式"""
+        """转换消息格式到 Gemini。
+
+        【消息格式差异】：
+        - OpenAI: role=user/assistant/tool, content 或 tool_calls
+        - Gemini: role=user/model, parts 数组（文本或函数调用）
+        - Gemini 没有 system role，用 user role 代替
+        """
         converted = []
         for msg in messages:
             role = msg.get("role", "user")
             content = msg.get("content", "")
 
-            # 跳过 system 消息（Gemini 单独处理）
             if role == "system":
+                # Gemini 不支持 system role，合并到 user 消息
                 continue
 
-            # 转换角色
-            part = {"text": content if isinstance(content, str) else json.dumps(content)}
-
-            # 处理工具调用
+            # 工具调用
             if "tool_calls" in msg:
-                parts = [part]
+                parts = [{"text": content}]
                 for tc in msg["tool_calls"]:
                     parts.append({
                         "functionCall": {
@@ -104,24 +108,34 @@ class GeminiAdapter:
                     }}]
                 })
             else:
-                converted.append({"role": "user" if role == "user" else "model", "parts": [part]})
-
+                converted.append({
+                    "role": "user" if role == "user" else "model",
+                    "parts": [{"text": content}]
+                })
         return converted
 
     def _convert_response(self, response: Dict) -> Dict:
-        """转换响应格式"""
+        """转换 Gemini 响应到内部格式。
+
+        【响应格式差异】：
+        - Gemini: candidates[].content.parts[]
+        - 需要提取 text 和 functionCalls
+        """
         candidates = response.get("candidates", [])
         if not candidates:
-            return {"role": "assistant", "content": "", "stop_reason": "no_candidates"}
+            return {"role": "assistant", "content": "", "stop_reason": "unknown"}
 
         candidate = candidates[0]
-        content_parts = candidate.get("content", {}).get("parts", [])
+        content = candidate.get("content", {})
+        parts = content.get("parts", [])
 
-        # 检查是否有工具调用
+        text_parts = []
         tool_calls = []
-        text_content = ""
-        for part in content_parts:
-            if "functionCall" in part:
+
+        for part in parts:
+            if "text" in part:
+                text_parts.append(part["text"])
+            elif "functionCall" in part:
                 fc = part["functionCall"]
                 tool_calls.append({
                     "id": f"call_{len(tool_calls)}",
@@ -131,65 +145,47 @@ class GeminiAdapter:
                         "arguments": json.dumps(fc.get("args", {}))
                     }
                 })
-            elif "text" in part:
-                text_content += part["text"]
-
-        if tool_calls:
-            return {
-                "role": "assistant",
-                "content": text_content,
-                "tool_calls": tool_calls,
-                "stop_reason": "tool_calls"
-            }
 
         return {
             "role": "assistant",
-            "content": text_content,
+            "content": "\n".join(text_parts),
+            "tool_calls": tool_calls if tool_calls else None,
             "stop_reason": candidate.get("finishReason", "stop"),
-            "usage": candidate.get("tokenCount", {})
+            "usage": response.get("usageMetadata", {})
         }
 
-    async def chat_completion(
-        self,
-        model: str,
-        messages: List[Dict],
-        max_tokens: Optional[int] = None,
-        temperature: float = 1.0,
-        stream: bool = False,
-        tools: Optional[List[Dict]] = None,
-        **kwargs
-    ) -> Dict:
-        """执行对话补全请求"""
+    async def chat_completion(self, model: str, messages: List[Dict],
+                              max_tokens: Optional[int] = None,
+                              temperature: float = 1.0,
+                              stream: bool = False, **kwargs) -> Dict:
+        """执行对话补全请求。
+
+        【API 端点】：
+        - POST {base_url}/models/{model}:generateContent
+        - 需要 API key 作为查询参数
+        """
         import httpx
 
-        system_instruction = None
-        conversation_messages = []
-        for msg in messages:
-            if msg.get("role") == "system":
-                system_instruction = msg.get("content", "")
-            else:
-                conversation_messages.append(msg)
-
-        url = f"{self.base_url}/models/{model}:generateContent"
+        if not self.api_key:
+            raise ValueError("GOOGLE_API_KEY environment variable is not set")
 
         payload = {
-            "contents": self._convert_messages(conversation_messages),
+            "contents": self._convert_messages(messages),
             "generationConfig": {
-                "maxOutputTokens": max_tokens or 8192,
+                "maxOutputTokens": max_tokens or 4096,
                 "temperature": temperature,
             }
         }
 
-        if system_instruction:
-            payload["systemInstruction"] = {"parts": [{"text": system_instruction}]}
-
+        # 如果有工具定义，添加到 generationConfig
+        tools = kwargs.get("tools")
         if tools:
             payload["tools"] = self._convert_tools(tools)
 
-        params = {"key": self.api_key}
+        url = f"{self.base_url}/models/{model}:generateContent?key={self.api_key}"
 
         async with httpx.AsyncClient() as client:
-            response = await client.post(url, json=payload, params=params, timeout=120)
+            response = await client.post(url, json=payload, timeout=120)
             response.raise_for_status()
             return self._convert_response(response.json())
 

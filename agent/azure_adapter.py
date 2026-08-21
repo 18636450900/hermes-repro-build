@@ -4,7 +4,13 @@ Simplified adapter for Azure OpenAI service.
 Uses Azure's OpenAI-compatible API endpoint.
 
 生产版参考: agent/azure_identity_adapter.py
-简化版职责: Azure OpenAI 端点调用、API Key/Entra认证支持
+简化版职责: Azure OpenAI 端点调用、API Key 认证
+
+【Azure vs OpenAI】——关键差异：
+1. Endpoint 格式: https://<resource>.openai.azure.com/openai/deployments/<deployment>/...
+2. API Key 认证: headers["api-key"] 而非 Authorization: Bearer
+3. API 版本: 必须通过 api-version 查询参数指定
+4. Deployment: 模型部署名，不是模型名本身
 """
 
 import json
@@ -19,17 +25,38 @@ AZURE_OPENAI_API_VERSION = "2024-06-01"
 
 
 class AzureOpenAIAdapter:
-    """Azure OpenAI 适配器（简化版）"""
+    """Azure OpenAI 适配器（简化版）
 
-    def __init__(self, azure_endpoint: Optional[str] = None, api_key: Optional[str] = None,
-                 api_version: Optional[str] = None, azure_ad_token: Optional[str] = None):
+    【两种认证方式】：
+    1. API Key: headers["api-key"] = self.api_key（最常见）
+    2. Azure AD Token: headers["Authorization"] = f"Bearer {token}"（企业场景）
+    优先使用 Azure AD Token，兼容企业身份管理
+
+    【endpoint 组成】：
+    - resource: Azure 资源名称（如 my-openai-resource）
+    - deployment: 模型部署名称（如 gpt-4o）
+    - api-version: API 版本号
+    """
+
+    def __init__(self, azure_endpoint=None, api_key=None,
+                 api_version=None, azure_ad_token=None):
+        """初始化 Azure OpenAI 适配器。
+
+        【参数优先级】：
+        1. 构造函数参数
+        2. 环境变量 AZURE_OPENAI_ENDPOINT / AZURE_OPENAI_API_KEY
+        3. 环境变量 AZURE_AD_TOKEN（可选）
+
+        【azure_endpoint 格式】：
+        - 正确: https://my-resource.openai.azure.com/
+        - 错误: https://api.openai.com/（这是 OpenAI 官方端点）
+        """
         self.azure_endpoint = azure_endpoint or os.getenv("AZURE_OPENAI_ENDPOINT")
         self.api_key = api_key or os.getenv("AZURE_OPENAI_API_KEY")
         self.api_version = api_version or AZURE_OPENAI_API_VERSION
         self.azure_ad_token = azure_ad_token or os.getenv("AZURE_AD_TOKEN")
 
     def _build_headers(self) -> Dict[str, str]:
-    def _build_headers(self):
         """构建 Azure OpenAI 认证头。
 
         【两种认证方式】：
@@ -47,35 +74,27 @@ class AzureOpenAIAdapter:
             headers["Authorization"] = f"Bearer {self.azure_ad_token}"
         elif self.api_key:
             headers["api-key"] = self.api_key
+        else:
+            raise ValueError("Azure OpenAI requires either api_key or azure_ad_token")
         return headers
 
-        """构建认证头"""
-        headers = {
-            "Content-Type": "application/json",
-        }
-        if self.azure_ad_token:
-            headers["Authorization"] = f"Bearer {self.azure_ad_token}"
-        elif self.api_key:
-            headers["api-key"] = self.api_key
-        return headers
+    async def chat_completion(self, model: str, messages: List[Dict],
+                              max_tokens: Optional[int] = None,
+                              temperature: float = 1.0,
+                              stream: bool = False, **kwargs) -> Dict:
+        """执行对话补全请求。
 
-    async def chat_completion(
-        self,
-        model: str,
-        messages: List[Dict],
-        max_tokens: Optional[int] = None,
-        temperature: float = 1.0,
-        stream: bool = False,
-        **kwargs
-    ) -> Dict:
-        """执行对话补全请求"""
+        【Azure 端点格式】：
+        - 路径: /openai/deployments/{deployment}/chat/completions
+        - 查询参数: ?api-version={version}
+        - deployment 从 model 参数提取（通常是部署名，不是模型名）
+        """
         import httpx
 
         if not self.azure_endpoint:
-            raise ValueError("Azure OpenAI endpoint is required")
+            raise ValueError("Azure OpenAI endpoint is required (set AZURE_OPENAI_ENDPOINT)")
 
-        # 构建 API URL
-        # 格式: https://<resource>.openai.azure.com/openai/deployments/<deployment>/chat/completions?api-version=<version>
+        # Azure 格式: https://<resource>.openai.azure.com/openai/deployments/<deployment>/chat/completions
         deployment = model.split("/")[-1] if "/" in model else model
         api_url = f"{self.azure_endpoint.rstrip('/')}/openai/deployments/{deployment}/chat/completions?api-version={self.api_version}"
 
@@ -83,7 +102,6 @@ class AzureOpenAIAdapter:
             "messages": messages,
             "temperature": temperature,
         }
-
         if max_tokens:
             payload["max_tokens"] = max_tokens
 
@@ -94,7 +112,6 @@ class AzureOpenAIAdapter:
             response.raise_for_status()
             data = response.json()
 
-            # 转换为标准格式
             choice = data["choices"][0]
             return {
                 "role": choice["message"]["role"],
@@ -105,6 +122,6 @@ class AzureOpenAIAdapter:
             }
 
     def get_model_info(self, model: str) -> Dict:
-        """获取模型信息"""
-        # Azure OpenAI 模型名称通常是部署名
+        """获取模型信息（Azure 模型信息有限）"""
+        # Azure 模型信息通常从 Azure 门户获取，这里返回默认值
         return {"max_tokens": 4096, "context": 128000}

@@ -38,7 +38,10 @@ class BrowserTool:
                 self.browser = await pw.chromium.launch(headless=self.headless)
                 self.page = await self.browser.new_page()
             except ImportError:
-                raise ImportError("playwright is required. Install with: pip install playwright")
+                # 静默处理，返回错误信息而非抛出异常
+                self._playwright_error = "playwright is required. Install with: pip install playwright"
+                return False
+        return True
 
     async def navigate(self, url: str, task_id: str = None) -> str:
         """导航到指定 URL
@@ -50,7 +53,11 @@ class BrowserTool:
         Returns:
             导航结果，包含页面标题和 URL
         """
-        await self._ensure_browser()
+        if not await self._ensure_browser():
+            return json.dumps({
+                "error": getattr(self, '_playwright_error', 'Browser not available'),
+                "url": url
+            }, ensure_ascii=False)
 
         try:
             response = await self.page.goto(url, wait_until="domcontentloaded")
@@ -90,7 +97,10 @@ class BrowserTool:
         Returns:
             截图路径信息
         """
-        await self._ensure_browser()
+        if not await self._ensure_browser():
+            return json.dumps({
+                "error": getattr(self, '_playwright_error', 'Browser not available')
+            }, ensure_ascii=False)
 
         try:
             import time
@@ -121,7 +131,11 @@ class BrowserTool:
         Returns:
             点击结果
         """
-        await self._ensure_browser()
+        if not await self._ensure_browser():
+            return json.dumps({
+                "error": getattr(self, '_playwright_error', 'Browser not available'),
+                "selector": selector
+            }, ensure_ascii=False)
 
         try:
             element = await self.page.locator(selector)
@@ -152,7 +166,11 @@ class BrowserTool:
         Returns:
             填写结果
         """
-        await self._ensure_browser()
+        if not await self._ensure_browser():
+            return json.dumps({
+                "error": getattr(self, '_playwright_error', 'Browser not available'),
+                "selector": selector
+            }, ensure_ascii=False)
 
         try:
             element = await self.page.locator(selector)
@@ -182,7 +200,10 @@ class BrowserTool:
         Returns:
             页面文本内容
         """
-        await self._ensure_browser()
+        if not await self._ensure_browser():
+            return json.dumps({
+                "error": getattr(self, '_playwright_error', 'Browser not available')
+            }, ensure_ascii=False)
 
         try:
             if selector:

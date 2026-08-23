@@ -190,6 +190,10 @@
   },
   "active": "8827a94e1fd20496",
   "lastOpenFiles": [
+    "agent/turn_finalizer.py",
+    "agent/turn_context.py",
+    "agent/iteration_budget.py",
+    "scripts/add_missing_modules.py",
     "hermes_state.db-shm",
     "hermes_state.db-wal",
     "tui/__pycache__/__init__.cpython-311.pyc.1879139808688",
@@ -199,10 +203,6 @@
     "gateway/platforms/__pycache__/telegram.cpython-311.pyc.1926655316096",
     "tests/__pycache__/test_commit9c.cpython-311-pytest-9.1.1.pyc.18932",
     "tests/__pycache__/test_commit12b.cpython-311-pytest-9.1.1.pyc.18932",
-    "gateway/__pycache__/runner.cpython-311.pyc.3223762021808",
-    "tui/__pycache__/ui.cpython-311.pyc.3223762017328",
-    "gateway/platforms/_http_client_limits.py",
-    "gateway/platforms/webhook.py",
     "项目拆解/29_生产版与复现版差距分析.md",
     "项目拆解/02_复现指南_REPRODUCE.md"
   ]

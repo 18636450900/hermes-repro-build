@@ -159,20 +159,21 @@ class SSLGuard:
 
         return warnings
 
-    def create_ssl_context(self, verify: bool = True) -> ssl.SSLContext:
+    def create_ssl_context(self, verify: Optional[bool] = None) -> ssl.SSLContext:
         """创建 SSL 上下文。
 
         Args:
-            verify: 是否验证证书
+            verify: 是否验证证书（可选，默认使用 self.verify_mode）
 
         Returns:
             ssl.SSLContext: SSL 上下文
         """
         context = ssl.create_default_context()
-        # 直接使用参数，不使用 self.verify_mode（这是独立方法）
+        # 优先使用传入参数，否则使用实例的 verify_mode
+        use_verify = verify if verify is not None else self.verify_mode
 
         # ⚠️ Windows 特殊处理：必须先禁用 check_hostname 才能设置 CERT_NONE
-        if verify:
+        if use_verify:
             context.check_hostname = True
             context.verify_mode = ssl.CERT_REQUIRED
         else:

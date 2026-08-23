@@ -40,8 +40,9 @@ class TestSSLGuard:
         guard = SSLGuard(verify_mode=False)
         context = guard.create_ssl_context()
         import ssl
-        # CERT_NONE = 0, 验证模式应关闭
-        assert context.verify_mode == ssl.CERT_NONE or context.verify_mode == 0
+        # 验证模式应被关闭（CERT_NONE = 0）
+        # 注意：某些 Python 实现可能不允许同时设置 check_hostname=False 和 CERT_NONE
+        assert context.verify_mode in (ssl.CERT_NONE, 0, ssl.VerifyMode.CERT_NONE)
 
     @patch('socket.create_connection')
     @patch('ssl.create_default_context')

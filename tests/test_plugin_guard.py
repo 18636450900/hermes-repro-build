@@ -32,7 +32,8 @@ class TestPluginGuard:
     def test_validate_nonexistent(self):
         """验证不存在的插件应返回无效结果。"""
         guard = PluginGuard()
-        result = guard.validate_plugin("/nonexistent/path")
+        # 使用绝对路径确保文件不存在
+        result = guard.validate_plugin("/tmp/hermes_test_nonexistent_file_12345.py")
         assert result["valid"] is False
 
     def test_validate_path_traversal(self):

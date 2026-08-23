@@ -70,9 +70,13 @@ class PluginGuard:
         if result["errors"]:
             return result
 
-        # 2. 检查文件是否存在
-        if not path.exists():
-            result["errors"].append(f"文件不存在: {path}")
+        # 2. 检查文件是否存在（在路径安全检查之后）
+        try:
+            if not path.exists():
+                result["errors"].append(f"文件不存在: {path}")
+                return result
+        except (OSError, PermissionError) as e:
+            result["errors"].append(f"无法访问路径: {e}")
             return result
 
         # 3. 文件大小检查

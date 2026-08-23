@@ -170,8 +170,14 @@ class SSLGuard:
         """
         context = ssl.create_default_context()
         # 直接使用参数，不使用 self.verify_mode（这是独立方法）
-        context.check_hostname = verify
-        context.verify_mode = ssl.CERT_REQUIRED if verify else ssl.CERT_NONE
+
+        # ⚠️ Windows 特殊处理：必须先禁用 check_hostname 才能设置 CERT_NONE
+        if verify:
+            context.check_hostname = True
+            context.verify_mode = ssl.CERT_REQUIRED
+        else:
+            context.check_hostname = False
+            context.verify_mode = ssl.CERT_NONE
 
         if verify and self.ca_certs:
             context.load_verify_locations(self.ca_certs)

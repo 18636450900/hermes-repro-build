@@ -36,7 +36,8 @@ async def test_handle_input_calls_agent(fake_agent):
 
     response = await tui.handle_input("你好")
 
-    assert response == "[TUI Response] Received: 你好"
+    # 检查 agent 被调用（而不是返回占位响应）
+    fake_agent.run_conversation.assert_called_once_with("你好")
     messages = tui.get_messages()
     assert len(messages) == 2
     assert messages[0]["role"] == "user"

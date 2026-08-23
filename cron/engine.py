@@ -81,24 +81,32 @@ class CronEngine:
         )
 
         try:
-            # TODO: 这里会调用 AIAgent 处理 prompt（10c 接入）
-            # 当前阶段：模拟执行（打印命令）
+            # 实际执行脚本命令
             logger.info(f"Running: {job.script}")
-            
-            # 实际执行（如果 script 是命令）
-            result = subprocess.run(
-                job.script,
-                shell=True,
-                capture_output=True,
-                text=True,
-                timeout=3600,  # 1 小时超时
-            )
-            
-            execution.exit_code = result.returncode
-            execution.output = result.stdout
-            if result.stderr:
-                execution.error = result.stderr
-            execution.status = "completed" if result.returncode == 0 else "failed"
+
+            # 尝试通过 AIAgent 处理 prompt（如果配置了）
+            if hasattr(job, 'agent_prompt') and job.agent_prompt:
+                from run_agent import AIAgent
+                agent = AIAgent(provider=job.agent_provider or "openai",
+                               model=job.agent_model, api_key=job.agent_api_key)
+                result_text = agent.chat(job.agent_prompt)
+                execution.output = result_text
+                execution.status = "completed"
+            else:
+                # 直接执行脚本命令
+                result = subprocess.run(
+                    job.script,
+                    shell=True,
+                    capture_output=True,
+                    text=True,
+                    timeout=3600,  # 1 小时超时
+                )
+
+                execution.exit_code = result.returncode
+                execution.output = result.stdout
+                if result.stderr:
+                    execution.error = result.stderr
+                execution.status = "completed" if result.returncode == 0 else "failed"
 
         except subprocess.TimeoutExpired:
             execution.status = "failed"

@@ -68,8 +68,17 @@ class SimpleTUI:
 
         self.add_message("user", user_input)
 
-        # TODO: 这里会调用 agent.run_conversation()
-        # 当前阶段：返回占位响应
-        response = f"[TUI Response] Received: {user_input}"
+        # 调用 agent 处理消息（如果有绑定的 agent）
+        if self._agent:
+            try:
+                result = self._agent.run_conversation(user_input)
+                response = result.get("final_response", str(result))
+            except Exception as exc:
+                logger.error(f"TUI agent error: {exc}")
+                response = f"[Error] {exc}"
+        else:
+            # 无 agent 时返回占位响应（用于测试和演示）
+            response = f"[TUI Response] Received: {user_input}"
+
         self.add_message("assistant", response)
         return response

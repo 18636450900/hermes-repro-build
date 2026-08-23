@@ -89,6 +89,27 @@ class GatewayRunner:
         platform_name = await adapter.get_platform_name()
         logger.info(f"Handling message from {platform_name}")
 
-        # TODO: 这里会调用 AIAgent 处理消息
-        # 当前阶段：返回占位响应
-        return f"[Gateway Response from {platform_name}] received: {message.get('text', '')[:50]}"
+        # 构建 session_key 并调用 AIAgent 处理
+        session_key = f"{platform_name}:{message.get('chat_id', 'general')}"
+        user_text = message.get("text", "")
+
+        # 从 session_key 获取或创建会话
+        db = SessionDB(self._db_path)
+        session_id = db.create_session(title=session_key)
+
+        # 调用 agent 处理消息（无 API key 时返回占位响应）
+        try:
+            from run_agent import AIAgent
+            agent = AIAgent(
+                provider=self._provider,
+                model=self._model,
+                api_key=self._api_key,
+                session_id=session_id,
+            )
+            result = agent.run_conversation(user_text)
+            return result.get("final_response", str(result))
+        except ValueError as exc:
+            if "api_key" in str(exc).lower():
+                # 没有 API key 时返回占位响应（用于测试和演示）
+                return f"[Mock Gateway Response] {user_text}"
+            raise

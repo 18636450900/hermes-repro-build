@@ -86,6 +86,10 @@ class TelegramAdapter(BaseAdapter):
 
         logger.info(f"Received message from {session_key}: {text[:50]}...")
 
-        # TODO: 这里会调用 AIAgent 处理消息
-        # 当前阶段：返回占位响应
+        # 调用网关 runner 处理消息（如果已绑定）
+        if hasattr(self, '_gateway_runner') and self._gateway_runner:
+            # 消息转发给 runner 处理
+            return None
+
+        # 默认返回占位响应（测试用 mock 模式）
         return f"[Mock Telegram Response] 收到消息: {text}"

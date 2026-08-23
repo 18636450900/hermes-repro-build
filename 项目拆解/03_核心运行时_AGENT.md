@@ -32,6 +32,20 @@
 | `agent/prompt_cache_boundary.py` | 62 | Prompt 缓存断点注册 |
 | `agent/context_engine.py` | 70 | 上下文使用量估算 |
 | `agent/system_prompt.py` | 72 | 三 tier 系统提示构建 |
+| `agent/iteration_budget.py` | 62 | 迭代预算控制（防无限循环） |
+| `agent/turn_context.py` | 140 | 单轮对话上下文管理 |
+| `agent/turn_finalizer.py` | 80 | 轮次结束处理（记忆同步/会话保存） |
+| `agent/tool_guardrails.py` | 60 | 工具调用安全检查 |
+| `agent/empty_response_guard.py` | 30 | 空响应检测与修复 |
+| `agent/repetition_guard.py` | 30 | 重复响应去重 |
+| `agent/display.py` | 50 | 终端渲染层 |
+| `agent/interrupt_compat.py` | 30 | Ctrl+C 优雅处理 |
+| `agent/secret_scope.py` | 40 | API key 访问范围控制 |
+| `agent/redact.py` | 50 | PII 敏感信息脱敏 |
+| `agent/bounded_response.py` | 30 | 响应长度限制 |
+| `agent/billing_usage.py` | 40 | token 数与费用记录 |
+| `agent/usage_pricing.py` | 40 | 多模型费率计算 |
+| `agent/credits_tracker.py` | 40 | 积分余额管理 |
 
 ## 三、架构与代码详解
 

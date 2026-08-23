@@ -25,6 +25,9 @@
 |---|---|---|
 | `gateway/platform_registry.py` | 65 | 动态注册平台适配器，实例缓存 |
 | `gateway/platforms/weixin.py` | 95 | 微信适配器 mock 版，context_token 机制 |
+| `gateway/platforms/webhook.py` | 230 | 通用 Webhook 适配器（HMAC/幂等/速率限制） |
+| `gateway/platforms/helpers.py` | 180 | 消息去重、Markdown清理、文本批处理聚合 |
+| `gateway/platforms/_http_client_limits.py` | 50 | httpx 连接池优化配置 |
 
 ## 三、架构与代码详解
 

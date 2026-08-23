@@ -27,6 +27,18 @@
 | `tools/terminal_tool.py` | 85 | 本地命令执行，安全黑名单，超时控制 |
 | `tools/code_execution_tool.py` | 75 | 受限 exec 环境，ALLOWED_TOOLS 沙箱 |
 | `tools/delegate_tool.py` | 95 | 集成 SubagentLifecycle，单任务/批量委托 |
+| `tools/memory_tool.py` | 80 | 完整记忆管理接口（增删改查） |
+| `tools/todo_tool.py` | 50 | TODO 任务管理（创建/查询/更新/完成） |
+| `tools/session_search_tool.py` | 80 | 跨会话 FTS5 全文搜索 |
+| `tools/setup_mcp_tool.py` | 40 | MCP 服务器配置与管理 |
+| `tools/checkpoint_manager.py` | 40 | 对话检查点创建/恢复/查询 |
+| `tools/delegation_live_log.py` | 40 | 子代理执行日志流式输出 |
+| `tools/path_security.py` | 40 | 文件路径安全校验 |
+| `tools/url_safety.py` | 80 | URL 协议/域名/端口验证 |
+| `tools/threat_patterns.py` | 60 | prompt injection 等攻击模式检测 |
+| `tools/spill_safety.py` | 30 | 缓冲区溢出防护 |
+| `tools/self_repo_guard.py` | 30 | git 仓库状态自检 |
+| `tools/plugin_guard.py` | 30 | 插件来源验证与签名检查 |
 
 ## 三、架构与代码详解
 

@@ -18,6 +18,12 @@
 | `hermes_cli/skills_hub.py` | Skills Hub 对接（GitHub App JWT 认证，拉取/发布技能） |
 | `hermes_cli/bundles.py` | 技能包（bundle）管理 |
 | `hermes_cli/cli_commands_mixin.py` | 对话内 `/skills`、`/<skill-name>` 命令处理 |
+| `agent/skill_commands.py` | ⭐ 技能斜杠命令注册（/skill 列表、调用） |
+| `agent/skill_utils.py` | ⭐ 技能加载/验证/执行核心逻辑 |
+| `agent/skill_bundles.py` | ⭐ 多技能打包为可分发单元 |
+| `agent/skill_preprocessing.py` | ⭐ SKILL.md 解析入口 |
+| `tools/skill_ledger.py` | ⭐ 技能使用统计追踪 |
+| `tools/skill_linter.py` | ⭐ SKILL.md 格式与语法检查 |
 
 ## 三、架构与代码详解
 

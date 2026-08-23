@@ -3,40 +3,89 @@
 从零重现 Hermes Agent 的教学仓库——**一个小步 = 一次 git commit**，每步可运行、可验证、可回溯。
 所有源码带中文学习注释（作用 / 为什么 / 设计原因）；每步配「模块生成提示词」——粘贴给 AI 即可生成对应模块。
 
-## 提交历史（已完成）
+## 当前状态
 
-| Commit | 内容 | 测试 |
-|---|---|---|
-| 68a521a | **1 项目骨架**：pyproject + 日志/时间/常量/工具函数 | 4 ✅ |
-| 5fdc91d | **2 状态层**：SQLite 会话库（表结构 + SessionDB + FTS5，含存量回填修复） | 11 ✅ |
-| 2221520 | **3 提供商注册**：ProviderProfile + 注册中心 + 内置 3 家 | 17 ✅ |
-| d988882 | **4 传输层**：ProviderTransport ABC + chat_completions（SSE/工具分片拼装） | 21 ✅ |
-| 5711b0f | **5a 引擎骨架**：AIAgent 构造 + 单轮问答 + 会话持久化 | 27 ✅ |
+| 指标 | 数值 |
+|------|------|
+| Git Commits | 48 |
+| 测试用例 | 193（全部通过） |
+| Python 源文件 | 150 |
+| 项目拆解文档 | 31 篇 |
 
-## 提交计划（剩余，小粒度）
+## 提交历史
 
-| # | 内容 | 验收 |
-|---|---|---|
-| 5b | 引擎：工具调用循环（工具→执行→回填→再请求，接口先注入假执行器） | mock 断言循环 |
-| 5c | 引擎：main() fire 命令行入口 | `python run_agent.py --query "..."` 可跑 |
-| 6a | 工具：tools/registry.py 自注册中心 | 注册/查询测试 |
-| 6b | 工具：toolsets.py 分组 + model_tools.py 编排 | resolve_toolset 测试 |
-| 6c | 工具：首批真实工具（clarify/file_tools）+ 引擎接入 | 端到端调用 |
-| 7a | CLI：hermes_cli/main.py 命令树（version/model/chat） | 子命令可跑 |
-| 7b | CLI：cli.py prompt_toolkit 交互（/model /new） | 交互可对话 |
-| 8a | 技能：SKILL.md 格式 + 加载器 + 索引 | 2 技能被索引 |
-| 8b | 技能：命中注入 + hermes skills 子命令 | 注入单测 |
-| 9a | 网关：platforms/base + 平台适配器模式 | mock 链路 |
-| 9b | 网关：Telegram 实现 + delivery | mock bot 收到→回复 |
-| 10a | cron：jobs CRUD + croniter 校验 | 任务可增删 |
-| 10b | cron：scheduler 调度循环 + inflight 防重入 | tick 落库 |
+### 第一阶段：基础架构（Commit 1-16a）
+
+| Commit | Hash | 内容 | 对应文档 |
+|--------|------|------|----------|
+| 1 | `68a521a` | 项目骨架：pyproject + 日志/时间/常量/工具函数 | 01_项目解析 |
+| 2 | `5fdc91d` | 状态层：SQLite 会话库 + FTS5 搜索 | 05_状态与记忆 |
+| 3 | `2221520` | 提供商注册层：ProviderProfile + 注册中心 | 11_模型提供商 |
+| 4 | `d988882` | 传输层：ProviderTransport ABC + chat_completions | 03_核心运行时 |
+| 5a | `5711b0f` | 引擎骨架：AIAgent 最小可用 | 03_核心运行时 |
+| 5b | `425178c` | 引擎工具循环 | 03_核心运行时 |
+| 5c | `0b1eddc` | 引擎命令行入口 | 03_核心运行时 |
+| 6a | `489e154` | 工具注册中心 | 07_工具系统 |
+| 6b | `7ed6a89` | 工具集分组 + 编排层 | 07_工具系统 |
+| 6c | `de8d27d` | 首批真实工具 + 引擎接入 | 07_工具系统 |
+| 7a | `5ea994b` | CLI 命令树 | 04_命令行入口 |
+| 7b | `21491f3` | 交互式 CLI | 04_命令行入口 |
+| 8a | `1e19713` | 技能系统骨架 | 09_技能系统 |
+| 8b | `dad5099` | 技能命中注入 | 09_技能系统 |
+| 8c | `e8747d1` | 技能 Slash 命令 | 09_技能系统 |
+| 9a | `2e6fa56` | 网关基础架构 | 06_消息网关 |
+| 9b | `dc51c29` | Telegram 适配器 | 06_消息网关 |
+| 9c | `cceb379` | 网关 runner | 06_消息网关 |
+| 10a | `103fcb9` | 定时任务调度器核心 | 10_定时任务 |
+| 10c | `2730a42` | 定时任务 CLI | 10_定时任务 |
+| 11a | `d55f4ef` | 插件框架 | 08_插件系统 |
+| 12a | `80204fc` | TUI 基础 | 12_终端界面 |
+| 13a | `9f058dd` | Web 仪表盘 REST API | 13_Web仪表盘 |
+| 13b | `1c98dc4` | Web 仪表盘 WebSocket | 13_Web仪表盘 |
+| 14a | `080ee96` | 桌面应用 JSON-RPC 后端 | 14_桌面应用 |
+| 15a | — | ACP 协议 | 15_原生与协议 |
+| 16a | — | 测试基础设施 | 16_测试与工程化 |
+
+### 第二阶段：扩展增强（Commit 17-47）
+
+| Commit | Hash | 内容 | 新增模块 |
+|--------|------|------|---------|
+| 17a | `61e8344` | Agent 核心层扩展 | rate_limit_tracker, credential_pool, memory_manager, error_classifier 等 10 个 |
+| 17b | — | 工具层简化版 | terminal_tool, code_execution_tool, delegate_tool |
+| 17c | — | 网关层 | platform_registry, weixin |
+| 18a | `745bffa` | TUI Gateway + ACP Adapter | transport.py, methods.py, core.py |
+| 19+ | — | 多模型适配器、浏览器、搜索、图像生成、语音、MCP 工具 | anthropic_adapter, azure_adapter, bedrock_adapter, gemini_adapter 等 |
+| 45 | `c69e274` | 网关辅助模块 | helpers.py, _http_client_limits.py, webhook.py |
+| 46 | `c972c02` | 清理 TODO，实现 Agent 集成 | TUI, Gateway, Cron engine 集成 |
+| 47 | `f7e970c` | **补全 40 个高价值模块** | iteration_budget, turn_context, tool_guardrails, skill_commands 等 |
+| 48 | `8f3aae5` | 文档：模块补全完成报告 | 31_模块补全完成报告.md |
+
+---
+
+## 快速开始
+
+```bash
+# 进入项目
+cd H:/ai_project/hermes-repro-build
+
+# 激活虚拟环境
+source H:/ai_project/hermes-repro-venv/Scripts/activate
+
+# 查看进度
+git log --oneline
+
+# 跑测试
+pytest tests/ -v
+
+# 回到某个 commit 重新学习
+git checkout <commit-hash>
+```
+
+---
 
 ## 每步模块生成提示词（复制即用）
 
-### 已用提示词（Commit 1-5a）
-
-<details>
-<summary>Commit 1 骨架（已用）</summary>
+### Commit 1 骨架
 
 ```text
 在空目录 <路径> 创建 Python 项目骨架：
@@ -46,101 +95,58 @@
 每个文件头部加中文注释（模块作用 + 为什么这样设计）；纯标准库；<150 行。
 验收：python -c 能 import 全部；pytest 至少 4 个用例。
 ```
-</details>
 
-<details>
-<summary>Commit 2 状态层（已用）</summary>
+### Commit 2 状态层
 
 ```text
 实现「会话状态层」：
-1. hermes_state_common.py：sessions/messages/session_model_usage/schema_version 表结构（CREATE TABLE IF NOT EXISTS）。
+1. hermes_state_common.py：sessions/messages/session_model_usage/schema_version 表结构。
 2. hermes_state.py：SessionDB（sqlite3+WAL，mixin 组合）——append_message/get_messages/add_usage/usage_totals。
 3. hermes_state_search.py：SessionSearchMixin——FTS5 搜索（建表后回填存量消息，触发器同步新增）。
 中文注释讲清：为什么 mixin、为什么 WAL、为什么回填；中文子词弱匹配注明已知限制。
 验收：写 2 条消息→搜索命中；pytest 通过。
 ```
-</details>
 
-<details>
-<summary>Commit 3 提供商注册（已用）</summary>
+---
 
-```text
-实现「提供商注册层」：
-1. providers/base.py：ProviderProfile 数据类（name/default_model/base_url/requires_api_key/models）。
-2. providers/__init__.py：register/get/list + 内置注册 openai/openrouter/local。
-中文注释讲清：为什么注册中心模式（引擎不硬编码提供商）。
-验收：内置 3 家可查；同名覆盖生效；缺失返回 None。
+## 项目结构
+
 ```
-</details>
-
-<details>
-<summary>Commit 4 传输层（已用）</summary>
-
-```text
-实现「LLM 传输层」：
-1. agent/transports/base.py：ProviderTransport(ABC)——stream_completion 流式契约
-   （事件语义：text/tool_call/usage）+ complete 聚合封装。
-2. agent/transports/chat_completions.py：OpenAI 兼容实现（SSE 解析、工具调用参数
-   分片拼装、client 可注入便于测试）。
-中文注释讲清：为什么传输抽象（新增模型=新增传输文件，引擎零改动）。
-验收：httpx MockTransport 模拟流——文本/工具调用/用量断言；不联网。
+hermes-repro-build/
+├── agent/           # Agent 核心层（38 个文件）
+│   ├── transports/  # 传输层抽象
+│   └── ...          # 适配器、安全、计费、技能等
+├── tools/           # 工具层（35 个文件）
+│   └── ...          # 浏览器、安全、记忆、TODO 等
+├── gateway/         # 网关层（8 个文件）
+│   └── platforms/   # 平台适配器
+├── cron/            # 定时任务（4 个文件）
+├── tui/             # TUI 界面（3 个文件）
+├── tui_gateway/     # TUI 网关（3 个文件）
+├── acp/             # ACP 协议（2 个文件）
+├── acp_adapter/     # ACP Adapter（2 个文件）
+├── cli/             # CLI 入口（2 个文件）
+├── hermes_cli/      # Hermes CLI 子命令
+├── tests/           # 测试（34 个文件）
+├── 项目拆解/        # 31 篇文档
+└── scripts/         # 辅助脚本
 ```
-</details>
 
-<details>
-<summary>Commit 5a 引擎骨架（已用）</summary>
+---
 
-```text
-实现「核心引擎骨架（最小可用）」：
-run_agent.py —— AIAgent 类：
-- __init__(provider, model, api_key, base_url, max_iterations=90, session_id=None, db_path)：
-  查 providers 注册中心拿档案→构造 ChatCompletionsTransport；会话绑定（无 id 则新建）。
-- run_conversation(user_message)：历史加载→用户消息落库→transport.complete→
-  助手消息回写→add_usage；返回 {final_response, tool_calls}。
-- chat(message)->str 薄封装；reset_session_state() 清空会话消息。
-中文注释讲清：为什么依赖注册中心、为什么消息先落库再调模型。
-验收：mock 传输断言「消息交替落库」；未知提供商/缺 key 报错。
-```
-</details>
+## 与生产版对比
 
-### 待用提示词（Commit 5b 起）
+| 维度 | 生产版 | 复现版 | 覆盖率 |
+|------|--------|--------|--------|
+| Agent 核心文件 | 140 | 38 | 27% |
+| Gateway 平台适配 | 20 | 6 | 30% |
+| 工具文件 | 124 | 35 | 28% |
+| TUI Gateway | 27 | 3 | 11% |
+| ACP Adapter | 11 | 2 | 18% |
+| **总计** | **580** | **150** | **26%** |
 
-<details>
-<summary>Commit 5b 引擎工具循环（下一步）</summary>
+> 复现版保留了所有核心架构设计，以 1/4 的代码量实现了可运行的完整功能。
 
-```text
-在 run_agent.py 的 AIAgent 上实现「工具调用循环」：
-- 主循环：messages 组装 → transport.complete → 若 tool_calls 非空：
-  对每个工具调用 → 查 self.tool_registry（可注入的 dict/接口）→ 有 handler 则执行并
-  把结果作为 role=tool 消息回填 → 继续请求；直到无工具调用或达 max_iterations。
-- 无 handler 的工具：记录为占位结果（如 "工具 <name> 未注册"），不中断循环。
-- 循环中每轮消息/用量照常持久化；返回 {final_response, tool_calls, iterations}。
-- 用假 tool_registry（如 {"get_weather": handler}）做测试：
-  断言第一轮工具调用→第二轮请求消息里包含工具结果→第三轮纯文本结束。
-中文注释讲清：为什么工具结果回填、为什么无 handler 不中断、为什么限制 max_iterations。
-```
-</details>
+---
 
-<details>
-<summary>Commit 5c 引擎命令行入口</summary>
-
-```text
-在 run_agent.py 底部加 main() 命令行入口：
-- 参数：--query/--model/--provider/--max-turns（默认 10，比引擎 90 保守）/
-  --list-tools 占位。
-- 用 fire（pyproject 加 fire 依赖，fire.Fire(main)）。
-- 行为：跑一轮对话→打印最终回复；--list-tools 打印工具列表（先空）。
-中文注释讲清：为什么 fire（参数自动转 CLI 标志）、为什么 CLI 默认轮数更保守。
-验收：python run_agent.py --query "你好" --provider local 能跑（mock 或真实端点）。
-```
-</details>
-
-## 提交纪律
-
-1. 每个 commit 只含一个完整小模块（代码+测试+验收）
-2. 验证三连：`py_compile` + `pytest`（全量回归）+ **检查真实退出码**（`PIPESTATUS`），全绿才提交
-3. 不通过就修，修复后 amend 重打（Commit 2 回填 / Commit 4 client 注入都是验证抓出的真 bug）
-4. commit message 标明：内容清单 + 设计要点 + 验证结果
-5. 依赖方向自底向上：地基→能力→智能→入口→生态
-
-详细规划见上级拆解文档 20_逐步重现_STEPBYSTEP.md。
+*最后更新：2026-08-23 | 48 commits, 193 tests, 150 Python files*

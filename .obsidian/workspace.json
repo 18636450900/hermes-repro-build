@@ -4,11 +4,11 @@
     "type": "split",
     "children": [
       {
-        "id": "59a9136c247674d4",
+        "id": "c3b9ec8c475ca737",
         "type": "tabs",
         "children": [
           {
-            "id": "8827a94e1fd20496",
+            "id": "835b9371b0f21d31",
             "type": "leaf",
             "state": {
               "type": "markdown",
@@ -188,21 +188,22 @@
       "bases:新建数据库": false
     }
   },
-  "active": "8827a94e1fd20496",
+  "active": "835b9371b0f21d31",
   "lastOpenFiles": [
-    "agent/turn_finalizer.py",
-    "agent/turn_context.py",
-    "agent/iteration_budget.py",
-    "scripts/add_missing_modules.py",
     "hermes_state.db-shm",
     "hermes_state.db-wal",
-    "tui/__pycache__/__init__.cpython-311.pyc.1879139808688",
-    "gateway/__pycache__/runner.cpython-311.pyc.2208245307440",
+    "22_复现版缺失模块对比分析.md",
+    "项目拆解/31_模块补全完成报告.md",
+    "agent/tts_provider.py",
+    "agent/transcription_provider.py",
+    "agent/image_gen_provider.py",
+    "agent/browser_registry.py",
+    "agent/browser_provider.py",
+    "agent/credits_tracker.py",
+    "agent/usage_pricing.py",
+    "agent/billing_usage.py",
     "项目拆解/05_状态与记忆_STATE.md",
     "项目拆解/30_复现版问题与待办事项.md",
-    "gateway/platforms/__pycache__/telegram.cpython-311.pyc.1926655316096",
-    "tests/__pycache__/test_commit9c.cpython-311-pytest-9.1.1.pyc.18932",
-    "tests/__pycache__/test_commit12b.cpython-311-pytest-9.1.1.pyc.18932",
     "项目拆解/29_生产版与复现版差距分析.md",
     "项目拆解/02_复现指南_REPRODUCE.md"
   ]

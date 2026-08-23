@@ -63,7 +63,8 @@ def test_clear_messages_resets_history(fake_agent):
     """清空消息后历史为空。"""
     tui = SimpleTUI(agent=fake_agent)
     tui.start()
-    asyncio.get_event_loop().run_until_complete(tui.handle_input("test"))
+    # 使用 asyncio.run 而非 get_event_loop()，兼容 Python 3.10+
+    asyncio.run(tui.handle_input("test"))
     assert len(tui.get_messages()) == 2
 
     tui.clear_messages()

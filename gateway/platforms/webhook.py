@@ -27,7 +27,7 @@ except ImportError:
     AIOHTTP_AVAILABLE = False
     web = None  # type: ignore
 
-from gateway.platforms.base import BasePlatformAdapter, MessageEvent, SendResult
+from gateway.platforms.base import BaseAdapter, MessageEvent, SendResult
 from gateway.platforms.helpers import MessageDeduplicator
 
 logger = logging.getLogger(__name__)
@@ -36,7 +36,7 @@ DEFAULT_PORT = 8644
 _INSECURE_NO_AUTH = "INSECURE_NO_AUTH"
 
 
-class WebhookAdapter(BasePlatformAdapter):
+class WebhookAdapter(BaseAdapter):
     """通用 Webhook 接收器，从 HTTP POST 触发 Agent 运行。
 
     【配置项】（通过 config.yaml platforms.webhook.extra 设置）
